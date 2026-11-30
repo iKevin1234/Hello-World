@@ -1,0 +1,23 @@
+---
+# Run before configuration changes. Verify the current config is known-good.
+- name: Save current running configuration
+  cisco.ios.ios_config:
+    save_when: always
+
+- name: Schedule router reload in 30 minutes
+  cisco.ios.ios_command:
+    commands:
+      - command: "reload in 30"
+        prompt: '\[confirm\]'
+        answer: "\r"
+  register: reload_output
+
+- name: Verify scheduled reload
+  cisco.ios.ios_command:
+    commands:
+      - show reload
+  register: reload_status
+
+- name: Display scheduled reload status
+  ansible.builtin.debug:
+    var: reload_status.stdout_lines
