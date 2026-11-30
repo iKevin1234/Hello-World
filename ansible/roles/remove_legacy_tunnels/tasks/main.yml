@@ -1,0 +1,41 @@
+---
+- name: Check active default route in VRF
+  cisco.ios.ios_command:
+    commands:
+      - "show ip route vrf {{ vrf_name }} 0.0.0.0"
+  register: default_route
+
+- name: Display current default route
+  ansible.builtin.debug:
+    var: default_route.stdout_lines
+
+- name: Extract selected default route path
+  ansible.builtin.set_fact:
+    primary_route: >-
+      {{ default_route.stdout[0] |
+         regex_findall('(?m)^[ \t]*\\*[ \t]+[^\\r\\n]+') }}
+
+- name: Verify default route is using Tunnel100 or Tunnel200
+  ansible.builtin.assert:
+    that:
+      - "'Routing entry for 0.0.0.0/0' in default_route.stdout[0]"
+      - primary_route | length == 1
+      - primary_route[0] is search('(?i)\\bTunnel(100|200)\\b')
+    success_msg: >
+      Default route is using Tunnel100 or Tunnel200.
+      Proceeding with removal of legacy tunnels.
+    fail_msg: >
+      SAFETY CHECK FAILED!
+      Default route could not be verified through Tunnel100
+      or Tunnel200. Tunnel10 and Tunnel20 will NOT be removed.
+
+- name: Remove legacy tunnel interfaces
+  cisco.ios.ios_config:
+    lines:
+      - no interface Tunnel10
+      - no interface Tunnel20
+    save_when: never
+
+- name: Display completion message
+  ansible.builtin.debug:
+    msg: "Tunnel10 and Tunnel20 have been removed successfully."
