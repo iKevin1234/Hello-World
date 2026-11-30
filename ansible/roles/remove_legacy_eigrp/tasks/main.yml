@@ -1,0 +1,72 @@
+---
+- name: Discover configured EIGRP processes
+  cisco.ios.ios_command:
+    commands:
+      - "show running-config | include ^router eigrp"
+  register: eigrp_config
+
+- name: Extract named EIGRP processes
+  ansible.builtin.set_fact:
+    eigrp_processes: >-
+      {{ eigrp_config.stdout[0].splitlines()
+         | select('match', '^router eigrp ')
+         | map('regex_replace', '^router eigrp ', '')
+         | map('trim')
+         | reject('match', '^[0-9]+$')
+         | list }}
+
+- name: Verify protected EIGRP processes exist
+  ansible.builtin.assert:
+    that:
+      - eigrp_keep | difference(eigrp_processes) | length == 0
+    fail_msg: >
+      SAFETY CHECK FAILED!
+      One or more protected EIGRP processes are missing.
+      No EIGRP processes will be removed.
+
+- name: Identify legacy EIGRP processes
+  ansible.builtin.set_fact:
+    eigrp_remove: >-
+      {{ eigrp_processes | difference(eigrp_keep) }}
+
+- name: Display discovered EIGRP processes
+  ansible.builtin.debug:
+    var: eigrp_processes
+
+- name: Display EIGRP processes to keep
+  ansible.builtin.debug:
+    var: eigrp_keep
+
+- name: Display EIGRP processes to remove
+  ansible.builtin.debug:
+    var: eigrp_remove
+
+- name: Remove legacy named EIGRP processes
+  cisco.ios.ios_config:
+    lines:
+      - "no router eigrp {{ item }}"
+    save_when: never
+  loop: "{{ eigrp_remove }}"
+
+- name: Verify remaining EIGRP processes
+  cisco.ios.ios_command:
+    commands:
+      - "show running-config | include ^router eigrp"
+  register: eigrp_final
+
+- name: Verify only intended EIGRP processes were removed
+  ansible.builtin.assert:
+    that:
+      - >-
+        (eigrp_final.stdout[0].splitlines()
+         | select('match', '^router eigrp ')
+         | map('regex_replace', '^router eigrp ', '')
+         | map('trim')
+         | reject('match', '^[0-9]+$')
+         | list | sort) == (eigrp_keep | sort)
+    success_msg: "Named EIGRP cleanup completed successfully."
+    fail_msg: "Post-removal EIGRP validation failed."
+
+- name: Display final EIGRP configuration
+  ansible.builtin.debug:
+    var: eigrp_final.stdout_lines
