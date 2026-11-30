@@ -1,0 +1,10 @@
+---
+# Run ONLY after configuration and connectivity validation succeeds.
+- name: Cancel scheduled router reload
+  cisco.ios.ios_command:
+    commands:
+      - reload cancel
+
+- name: Save new running configuration
+  cisco.ios.ios_config:
+    save_when: always
