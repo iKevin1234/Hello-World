@@ -1,0 +1,121 @@
+---
+- name: IPSEC | Licensing pre-check
+  any_errors_fatal: true
+  block:
+    - name: IPSEC | Identify router platform
+      cisco.ios.ios_command:
+        commands:
+          - show version
+      register: router_version
+
+    - name: IPSEC | Determine router family
+      ansible.builtin.set_fact:
+        router_family: >-
+          {%- if router_version.stdout[0] is search('(?im)^cisco\\s+C8[0-9]{3}') -%}
+          C8000
+          {%- elif router_version.stdout[0] is search('(?im)^cisco\\s+ASR\\s*1[0-9]{3}') -%}
+          ASR1000
+          {%- elif router_version.stdout[0] is search('(?im)^cisco\\s+C?19[0-9]{2}') -%}
+          ISR1900
+          {%- else -%}
+          UNSUPPORTED
+          {%- endif -%}
+
+    - name: IPSEC | Verify supported router platform
+      ansible.builtin.assert:
+        that:
+          - router_family != 'UNSUPPORTED'
+        fail_msg: "IPSEC PRE-CHECK FAILED on {{ inventory_hostname }}. Unsupported router platform. Manual licensing verification is required."
+        quiet: true
+
+    - name: IPSEC | Catalyst 8000 licensing checks
+      when: router_family == 'C8000'
+      block:
+        - name: C8000 | Collect license summary
+          cisco.ios.ios_command:
+            commands:
+              - show license summary
+          register: c8000_license
+
+        - name: C8000 | Verify DNA_HSEC entitlement
+          ansible.builtin.assert:
+            that:
+              - c8000_license.stdout[0] is search('(?i)\\bDNA_HSEC\\b')
+            fail_msg: "IPSEC PRE-CHECK FAILED on {{ inventory_hostname }}. DNA_HSEC entitlement was not found. Licensing needs to be applied to handle IPSEC."
+            quiet: true
+
+        - name: C8000 | Collect crypto licensing configuration
+          cisco.ios.ios_command:
+            commands:
+              - show running-config | include ^license feature hseck9
+              - show running-config | include ^platform hardware throughput crypto
+          register: c8000_crypto_config
+
+        - name: C8000 | Verify HSEC feature is configured
+          ansible.builtin.assert:
+            that:
+              - c8000_crypto_config.stdout[0] is search('(?m)^license feature hseck9\\s*$')
+            fail_msg: "IPSEC PRE-CHECK FAILED on {{ inventory_hostname }}. 'license feature hseck9' is not configured. Licensing needs to be applied to handle IPSEC."
+            quiet: true
+
+        - name: C8000 | Verify crypto throughput is configured
+          ansible.builtin.assert:
+            that:
+              - c8000_crypto_config.stdout[1] is search('(?m)^platform hardware throughput crypto\\s+\\S+')
+            fail_msg: "IPSEC PRE-CHECK FAILED on {{ inventory_hostname }}. Crypto throughput is not configured. Licensing and crypto throughput configuration must be verified before IPSEC deployment."
+            quiet: true
+
+    - name: IPSEC | ASR 1000 licensing checks
+      when: router_family == 'ASR1000'
+      block:
+        - name: ASR1000 | Collect license summary
+          cisco.ios.ios_command:
+            commands:
+              - show license summary
+          register: asr_license
+
+        - name: ASR1000 | Verify adventerprise license
+          ansible.builtin.assert:
+            that:
+              - asr_license.stdout[0] is search('(?i)\\badventerprise\\b')
+            fail_msg: "IPSEC PRE-CHECK FAILED on {{ inventory_hostname }}. adventerprise license was not found. Licensing needs to be applied to handle IPSEC."
+            quiet: true
+
+        - name: ASR1000 | Collect current IOS-XE image
+          cisco.ios.ios_command:
+            commands:
+              - show version | include System image file
+          register: asr_image
+
+        - name: ASR1000 | Verify encryption-capable image
+          ansible.builtin.assert:
+            that:
+              - asr_image.stdout[0] is search('(?i)universalk9')
+              - asr_image.stdout[0] is not search('(?i)universalk9[_-]npe')
+            fail_msg: "IPSEC PRE-CHECK FAILED on {{ inventory_hostname }}. A crypto-capable universalk9 IOS-XE image is required."
+            quiet: true
+
+    - name: IPSEC | ISR 1900 licensing checks
+      when: router_family == 'ISR1900'
+      block:
+        - name: ISR1900 | Collect license features
+          cisco.ios.ios_command:
+            commands:
+              - show license feature
+          register: isr_license
+
+        - name: ISR1900 | Verify securityk9 is enabled
+          ansible.builtin.assert:
+            that:
+              - isr_license.stdout[0] is search('(?im)^\\s*securityk9\\s+\\S+\\s+\\S+\\s+\\S+\\s+yes(?:\\s|$)')
+            fail_msg: "IPSEC PRE-CHECK FAILED on {{ inventory_hostname }}. securityk9 is missing or not enabled. Licensing needs to be applied to handle IPSEC."
+            quiet: true
+
+    - name: IPSEC | Licensing pre-check completed
+      ansible.builtin.debug:
+        msg:
+          - "IPSEC LICENSING PRE-CHECK PASSED"
+          - "Router: {{ inventory_hostname }}"
+          - "Platform: {{ router_family }}"
+          - "All required IPSEC licensing checks passed."
+          - "Continuing with IPSEC deployment."
