@@ -1,0 +1,17 @@
+---
+- name: IPSEC | Display scheduled reload warning
+  ansible.builtin.debug:
+    msg:
+      - "============================================================"
+      - "                     WARNING - ACTION REQUIRED"
+      - "============================================================"
+      - "ROUTER: {{ inventory_hostname }}"
+      - ""
+      - "THERE IS A RELOAD SCHEDULED ON THE ROUTER."
+      - "PLEASE LOG INTO THE ROUTER AND CANCEL THE RELOAD"
+      - "IF THE PLAYBOOK WAS SUCCESSFUL."
+      - ""
+      - "OTHERWISE, THE ROUTER WILL RELOAD TO ORIGINAL CONFIGURATION."
+      - ""
+      - "COMMAND TO CANCEL RELOAD: reload cancel"
+      - "============================================================"
