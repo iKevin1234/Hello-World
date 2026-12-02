@@ -2,6 +2,10 @@
 - name: IPSEC | Licensing pre-check
   any_errors_fatal: true
   block:
+    # ==========================================================
+    # IDENTIFY ROUTER PLATFORM
+    # ==========================================================
+
     - name: IPSEC | Identify router platform
       cisco.ios.ios_command:
         commands:
@@ -15,11 +19,17 @@
           C8000
           {%- elif router_version.stdout[0] is search('(?im)^cisco\\s+ASR\\s*1[0-9]{3}') -%}
           ASR1000
+          {%- elif router_version.stdout[0] is search('(?im)^cisco\\s+ISR\\s*4[0-9]{3}') -%}
+          ISR4000
           {%- elif router_version.stdout[0] is search('(?im)^cisco\\s+C?19[0-9]{2}') -%}
           ISR1900
           {%- else -%}
           UNSUPPORTED
           {%- endif -%}
+
+    - name: IPSEC | Display detected router family
+      ansible.builtin.debug:
+        msg: "Router family detected: {{ router_family }}"
 
     - name: IPSEC | Verify supported router platform
       ansible.builtin.assert:
@@ -27,6 +37,10 @@
           - router_family != 'UNSUPPORTED'
         fail_msg: "IPSEC PRE-CHECK FAILED on {{ inventory_hostname }}. Unsupported router platform. Manual licensing verification is required."
         quiet: true
+
+    # ==========================================================
+    # CISCO CATALYST 8000 SERIES
+    # ==========================================================
 
     - name: IPSEC | Catalyst 8000 licensing checks
       when: router_family == 'C8000'
@@ -65,6 +79,10 @@
             fail_msg: "IPSEC PRE-CHECK FAILED on {{ inventory_hostname }}. Crypto throughput is not configured. Licensing and crypto throughput configuration must be verified before IPSEC deployment."
             quiet: true
 
+    # ==========================================================
+    # CISCO ASR 1000 SERIES
+    # ==========================================================
+
     - name: IPSEC | ASR 1000 licensing checks
       when: router_family == 'ASR1000'
       block:
@@ -95,7 +113,24 @@
             fail_msg: "IPSEC PRE-CHECK FAILED on {{ inventory_hostname }}. A crypto-capable universalk9 IOS-XE image is required."
             quiet: true
 
-    - name: IPSEC | ISR 1900 licensing checks
+    # ==========================================================
+    # CISCO ISR 4000 SERIES
+    # ==========================================================
+
+    - name: IPSEC | ISR 4000 licensing checks
+      when: router_family == 'ISR4000'
+      block:
+
+        - name: ISR4000 | Collect license summary
+          cisco.ios.ios_command:
+            commands:
+              - show license summary
+          register: isr4000_license
+
+        - name: ISR4000 | Verify securityk9 license
+          ansible.builtin.assert:
+            that:
+              - isr4000_license.stdout[0] is search('(?im)^\\s*securityk9\\s+[^\\r\\n]*\\b(?:IN USE|AUTHORIZED)\\s*
       when: router_family == 'ISR1900'
       block:
         - name: ISR1900 | Collect license features
@@ -111,11 +146,19 @@
             fail_msg: "IPSEC PRE-CHECK FAILED on {{ inventory_hostname }}. securityk9 is missing or not enabled. Licensing needs to be applied to handle IPSEC."
             quiet: true
 
+    # ==========================================================
+    # SUCCESS
+    # ==========================================================
+
     - name: IPSEC | Licensing pre-check completed
       ansible.builtin.debug:
         msg:
-          - "IPSEC LICENSING PRE-CHECK PASSED"
+          - "============================================================"
+          - "             IPSEC LICENSING PRE-CHECK PASSED"
+          - "============================================================"
           - "Router: {{ inventory_hostname }}"
           - "Platform: {{ router_family }}"
-          - "All required IPSEC licensing checks passed."
-          - "Continuing with IPSEC deployment."
+          - ""
+          - "ALL REQUIRED IPSEC LICENSING CHECKS PASSED."
+          - "CONTINUING WITH IPSEC DEPLOYMENT."
+          - "============================================================"
