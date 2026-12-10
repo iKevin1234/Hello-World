@@ -1,0 +1,12 @@
+lab_runner_check:
+  stage: test
+  tags:
+    - ansible-lab
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev" && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+  script:
+    - whoami
+    - test "$(id -un)" = "ci-lab"
+    - command -v ansible-playbook
+    - ansible-playbook --version
