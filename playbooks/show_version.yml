@@ -1,0 +1,21 @@
+---
+- name: Read the software version from the lab switch
+  hosts: lab_switches
+  gather_facts: false
+
+  vars:
+    ansible_connection: ansible.netcommon.network_cli
+    ansible_network_os: cisco.ios.ios
+    ansible_user: "{{ lookup('ansible.builtin.env', 'LAB_TACACS_USER') }}"
+    ansible_password: "{{ lookup('ansible.builtin.env', 'LAB_TACACS_PASSWORD') }}"
+
+  tasks:
+    - name: Run show version
+      cisco.ios.ios_command:
+        commands:
+          - show version
+      register: version_result
+
+    - name: Display the switch output in the GitLab job log
+      ansible.builtin.debug:
+        var: version_result.stdout_lines[0]
