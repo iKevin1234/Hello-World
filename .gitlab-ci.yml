@@ -10,3 +10,19 @@ lab_runner_check:
     - test "$(id -un)" = "ci-lab"
     - command -v ansible-playbook
     - ansible-playbook --version
+
+lab_show_version:
+  stage: test
+  tags:
+    - ansible-lab
+  environment:
+    name: lab
+    action: verify
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev" && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+  script:
+    - test "$(id -un)" = "ci-lab"
+    - test -n "$LAB_TACACS_USER" && test -n "$LAB_TACACS_PASSWORD"
+    - ansible-playbook -i inventory/lab/hosts.yml playbooks/show_version.yml --syntax-check
+    - ansible-playbook -i inventory/lab/hosts.yml playbooks/show_version.yml --limit lab-sw-01
