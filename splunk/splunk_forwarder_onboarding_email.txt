@@ -1,0 +1,45 @@
+Subject: Splunk Universal Forwarder – Ansible Server Onboarding and Configuration
+
+Good morning Team,
+
+I am planning to integrate our Ansible automation server with our existing Splunk infrastructure to provide centralized logging, automation execution tracking, troubleshooting, and future operational dashboards.
+
+I already have the Splunk Universal Forwarder installation package and will be responsible for installing the agent on the Ansible server.
+
+Before proceeding, I would like to coordinate the configuration requirements on both the Ansible server and the Splunk infrastructure.
+
+1. Forwarder Management
+- Do we currently have a Splunk Deployment Server that centrally manages Universal Forwarder configurations?
+- If so, what is the hostname/IP address and TCP port of the Deployment Server (typically TCP 8089)?
+- Will your team manage and distribute the forwarder's configuration files (inputs.conf and outputs.conf), or will these need to be configured locally on the Ansible server?
+- Will the Ansible server need to be added to an existing or newly created Splunk server class?
+
+2. Splunk Receiving Infrastructure
+- What are the hostname(s) or IP address(es) of the Splunk servers designated to receive logs from Universal Forwarders?
+- What TCP port is configured to receive these logs (typically TCP 9997)?
+- Is the receiving infrastructure already configured to accept connections from new Universal Forwarders, or are additional configuration changes required on the Splunk side?
+
+3. Indexing and Data Collection
+- Is there an existing Splunk index that can be used for Ansible automation logs, or will your team need to create a new index?
+- What index name and sourcetype should be configured for the Ansible logs?
+- Are there any specific log formatting or timestamp requirements?
+- Can the Network Automation Team be granted the appropriate permissions to search the collected data and develop dashboards?
+
+4. Security and Network Connectivity
+- Is TLS encryption required for communication between the Universal Forwarder and the Splunk infrastructure?
+- Are there any certificates or authentication configurations that need to be installed on the Ansible server?
+- What destination IP addresses and TCP ports should be included in the firewall request?
+- Does the Ansible server's source IP address need to be allowlisted on the Splunk side?
+
+5. Configuration and Validation
+- Are there existing enterprise-standard Universal Forwarder configuration files that I can use for this installation?
+- Are there any additional configuration changes or onboarding procedures that your team needs to complete within Splunk?
+- Once the installation and configuration are completed, can we coordinate end-to-end testing to verify connectivity, successful log ingestion, and searchability?
+
+The initial objective is to collect Ansible playbook execution logs. Future capabilities may include automation auditing, execution success and failure metrics, device-level reporting, operational dashboards, and alerting.
+
+Please let me know what information your team requires from the Ansible server to complete your portion of the implementation.
+
+Thank you,
+
+Kevin
