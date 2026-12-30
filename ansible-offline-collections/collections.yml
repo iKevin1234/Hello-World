@@ -1,0 +1,30 @@
+---
+collections:
+
+  # Routing and Switching
+  - name: cisco.ios
+  - name: cisco.iosxr
+  - name: cisco.nxos
+
+  # Campus and Wireless
+  - name: cisco.dnac
+  - name: cisco.catalystcenter
+  - name: cisco.meraki
+
+  # Security
+  - name: cisco.asa
+  - name: cisco.ise
+
+  # Data Center
+  - name: cisco.aci
+  - name: cisco.mso
+  - name: cisco.dcnm
+  - name: cisco.intersight
+  - name: cisco.ucs
+
+  # Network Service Orchestration
+  - name: cisco.nso
+
+  # Shared Network Dependencies
+  - name: ansible.netcommon
+  - name: ansible.utils
